@@ -7,13 +7,19 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <math.h>
+#include <string.h>
 
+enum GameState {
+    START,
+    GAME,
+    END
+};
 
 int main() {
   // raylib setup
   const int screenWidth = 800;
   const int screenHeight = 600;
-  InitWindow(screenWidth, screenHeight, "raylib basic window");
+  InitWindow(screenWidth, screenHeight, "Chasey Atom");
   SetTargetFPS(144);
 
   // setup player
@@ -21,13 +27,12 @@ int main() {
   HideCursor();
 
   // create electrons
-  electron* electrons;
-  int size = 10;
-  electrons = (electron*)malloc(size * sizeof(electron));
-
+  int size = 2;
+  int maxSize = 256;
+  electron electrons[maxSize];
   
   //electrons
-  srand(time(NULL));
+  srand(time(NULL)); // call once for seed
   for(int i = 0; i < size; ++i){
     int r1 = rand() % (screenWidth + 1);
     int r2 = rand() % (screenHeight + 1);
@@ -36,17 +41,20 @@ int main() {
   }
 
   
+  // game vars
   float k = 10.1;
   float electronSize = 10;
   int positronCounter = 0;
+  float score = 0;
+  int min = -1;
+
+  // engine vars
   float time = GetFrameTime();
+  Color bckgColor = SKYBLUE;
+  enum GameState state = GAME;
 
   // main loop
   while (!WindowShouldClose()) {
-
-    //update
-    mousePos = GetMousePosition();
-
     //electron physics logic
     for(int i = 0; i < size; i++) {
         for(int j = 0; j < size; j++) {
@@ -56,28 +64,40 @@ int main() {
             Vector2 diff = { electrons[i].position.x - electrons[j].position.x, electrons[i].position.y - electrons[j].position.y };
             float mag = Vector2Length(diff);
             Vector2 dir = Vector2Normalize(diff);
+            
+            // attraction direction
             dir = Vector2Scale(dir, electrons[i].charge);
             dir = Vector2Scale(dir, electrons[j].charge);
+
             Vector2 strength = {  k / (mag * mag), k / (mag * mag)};
             Vector2 final = Vector2Multiply(dir, strength);
             electrons[i].acceleration = Vector2Add(electrons[i].acceleration, final);
 
+            //check for positron/electron collision
             if(CheckCollisionCircles(electrons[i].position, electronSize, electrons[j].position, electronSize) && electrons[i].charge != electrons[j].charge) {
-                electrons = remove_element(electrons, size, j);
-                electrons = remove_element(electrons, size, i);
-                --size;              
-                --size;              
+                electrons[i].active = false;
+                electrons[j].active = false;
+                --size;
+                --size;
             }
         }
-    }
-
-    //update electrons 
-    for(int i = 0; i < size; i++) {
         update(&electrons[i], electronSize);
-        if(CheckCollisionCircles(electrons[i].position, electronSize, mousePos, electronSize)) {
-        }
     }
 
+    // manage electrons deleting
+    electron temp[256];
+    int i = 0;
+    int j = 0;
+    while(i < size) {
+        if(electrons[j].active) {
+            temp[i] = electrons[j];
+            ++i;
+        }
+        ++j;
+    }
+    memcpy(electrons, temp, sizeof(electrons));
+
+    // add electron every 3 sec
     time += GetFrameTime();
     if(time > 3) {
         time = 0;
@@ -85,19 +105,42 @@ int main() {
         electron e;
         int r1 = rand() % (screenWidth + 1);
         int r2 = rand() % (screenHeight + 1);
-        if(positronCounter>3) {
+        if(positronCounter>0) {
             e = makeElectron(r1, r2, 1);
             positronCounter = 0;
         } else {
             e = makeElectron(r1, r2, -1);
         }
-        electrons = add_element(electrons, size, e);
+        electrons[size] = e;
         ++size;
     }
 
+    if(state == GAME) {
+        //update player
+        mousePos = GetMousePosition();
+
+        //update electrons 
+        for(int i = 0; i < size; i++) {
+            if(CheckCollisionCircles(electrons[i].position, electronSize, mousePos, electronSize)) {
+                if(electrons[i].charge == -1) {
+                    bckgColor = RED;
+                    state = END;
+                    ShowCursor();
+                }
+                if(electrons[i].charge == 1) {
+                    score += 10;
+                    electrons[i].active = false;
+                    --size;
+                }
+            }
+        }
+        score += GetFrameTime();
+    }
+
+
     //render
     BeginDrawing();
-	    ClearBackground(SKYBLUE);
+	    ClearBackground(bckgColor);
 	    DrawCircleV(mousePos, electronSize, RAYWHITE);
 
         for(int i = 0; i < size; i++) {
@@ -107,13 +150,12 @@ int main() {
                 DrawCircleV(electrons[i].position, electronSize, DARKBLUE);
             }
         }
-
+        DrawText(TextFormat("Score: %d", (int)score), 10, 10, 20, BLACK);
     EndDrawing();
 
   }
 
   //close 
   CloseWindow();
-  free(electrons);
   return 0;
 }

@@ -11,46 +11,30 @@ electron makeElectron(int x, int y, int charge) {
     e.velocity = Vector2Zero();
     e.acceleration = Vector2Zero();
     e.charge = charge;
+    e.active = true;
     return e;
 }
 
-electron* remove_element(electron* array, int sizeOfArray, int indexToRemove) {
-    electron* temp = malloc((sizeOfArray - 1) * sizeof(electron)); // allocate an array with a size 1 less than the current one
-
-    if (indexToRemove != 0)
-        memcpy(temp, array, indexToRemove * sizeof(electron)); // copy everything BEFORE the index
-
-    if (indexToRemove != (sizeOfArray - 1))
-        memcpy(temp+indexToRemove, array+indexToRemove+1, (sizeOfArray - indexToRemove - 1) * sizeof(electron)); // copy everything AFTER the index
-          
-    free (array);
-    return temp;
-}
-
-electron* add_element(electron* array, int sizeOfArray, electron e) {
-    electron* temp = malloc((sizeOfArray + 1) * sizeof(electron));
-    for (int i = 0; i < sizeOfArray; i++) {
-        temp[i] = array[i];
-    }
-    temp[sizeOfArray] = e;
-    free(array);
-    return temp;
-}
 
 void update(electron* e, float electronSize) {
     e->position = Vector2Add(e->position, e->velocity);
     e->velocity = Vector2Add(e->velocity, e->acceleration);
     e->acceleration = Vector2Scale(e->acceleration, 0.99);
 
-    if ((e->position.x >= (GetScreenWidth() - electronSize)) || (e->position.x <= electronSize)) {
-e->velocity.x *= -1.0f;
-e->acceleration.x *= -1.0f;
+    if (e->position.x >= (GetScreenWidth())){
+        e->position.x = 1;
+    } 
+    if (e->position.x <= 0) {
+        e->position.x = GetScreenWidth() - electronSize;
     }
-        if ((e->position.y >= (GetScreenHeight() - electronSize)) || (e->position.y <= electronSize)){ 
-            e->velocity.y *= -1.0f;
-            e->acceleration.y *= -1.0f;
-        }
-        e->velocity = Vector2ClampValue(e->velocity, 0, 3);
-        e->acceleration = Vector2ClampValue(e->acceleration, 0, 3);
+    if (e->position.y >= (GetScreenHeight())) {
+        e->position.y = 1;
+    }
+    if (e->position.y <= 0) { 
+        e->position.y = GetScreenHeight() - electronSize;
+    }
 
+
+    e->velocity = Vector2ClampValue(e->velocity, 0, 3);
+    e->acceleration = Vector2ClampValue(e->acceleration, 0, 3);
 }
