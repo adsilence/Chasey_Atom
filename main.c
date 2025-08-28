@@ -27,7 +27,7 @@ int main() {
   HideCursor();
 
   // create electrons
-  int size = 2;
+  int size = 3;
   int maxSize = 256;
   electron electrons[maxSize];
   
@@ -45,8 +45,14 @@ int main() {
   float k = 10.1;
   float electronSize = 10;
   int positronCounter = 0;
+  int positronSpawnRate = 3; //one in every 5 spawn is positron
+  float spawnSpeed = 4; //new spawn every 4 sec
   float score = 0;
-  int min = -1;
+  int nextX = rand() % (screenWidth + 1);
+  int nextY = rand() % (screenHeight + 1);
+
+  Color eSpawnColor = ColorAlpha(YELLOW, 0.5f);
+  Color pSpawnColor = ColorAlpha(DARKBLUE, 0.5f);
 
   // engine vars
   float time = GetFrameTime();
@@ -99,18 +105,18 @@ int main() {
 
     // add electron every 3 sec
     time += GetFrameTime();
-    if(time > 3) {
+    if(time > spawnSpeed && size != maxSize) {
         time = 0;
         ++positronCounter;
         electron e;
-        int r1 = rand() % (screenWidth + 1);
-        int r2 = rand() % (screenHeight + 1);
-        if(positronCounter>0) {
-            e = makeElectron(r1, r2, 1);
+        if(positronCounter>positronSpawnRate) {
+            e = makeElectron(nextX, nextY, 1);
             positronCounter = 0;
         } else {
-            e = makeElectron(r1, r2, -1);
+            e = makeElectron(nextX, nextY, -1);
         }
+        nextX = rand() % (screenWidth + 1);
+        nextY = rand() % (screenHeight + 1);
         electrons[size] = e;
         ++size;
     }
@@ -148,6 +154,14 @@ int main() {
                 DrawCircleV(electrons[i].position, electronSize, YELLOW);
             } else {
                 DrawCircleV(electrons[i].position, electronSize, DARKBLUE);
+            }
+        }
+        if(time > spawnSpeed - 1) {
+            Vector2 pos = { nextX, nextY };
+            if(positronCounter>positronSpawnRate-1) {
+                DrawCircleV(pos, electronSize * (1 - (time - spawnSpeed)), pSpawnColor);
+            } else {
+                DrawCircleV(pos, electronSize * (1- (time - spawnSpeed)), eSpawnColor);
             }
         }
         DrawText(TextFormat("Score: %d", (int)score), 10, 10, 20, BLACK);
