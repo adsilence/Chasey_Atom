@@ -69,11 +69,12 @@ void drawUI(enum GameState state, float score, bool mouseOverResume, bool mouseO
     }
 }
 
-void startGame(enum GameState* state, electron* electrons, float* score, int* size, float* time, Color* bckgColor) {
+void startGame(enum GameState* state, electron* electrons, float* score, int* size, float* time, Color* bckgColor, int* positronCounter) {
       *state = GAME;
       SetMousePosition(GetScreenWidth() / 2, GetScreenHeight() / 2);
       HideCursor();
       *score = 0;
+      *positronCounter = 0;
       memset(electrons, 0, sizeof electrons);
       *size = 3;
       *time = 0;
@@ -87,7 +88,7 @@ void startGame(enum GameState* state, electron* electrons, float* score, int* si
       }
 }
 
-void manageUIInteractions(enum GameState* state, electron* electrons, float* score, int* size, float* time, Color* bckgColor, bool* paused, Vector2 mousePos, bool* mouseOverResume, Rectangle resumeBox, bool* mouseOverReturn, Rectangle returnBox, bool* mouseOverStart, Rectangle startBox, bool* mouseOverQuit, Rectangle quitBox, bool* mouseOverRestart, Rectangle restartBox, bool* mouseOverMenu, Rectangle menuBox, bool* shouldClose) {
+void manageUIInteractions(enum GameState* state, electron* electrons, float* score, int* size, float* time, Color* bckgColor, bool* paused, Vector2 mousePos, int* positronCounter, bool* mouseOverResume, Rectangle resumeBox, bool* mouseOverReturn, Rectangle returnBox, bool* mouseOverStart, Rectangle startBox, bool* mouseOverQuit, Rectangle quitBox, bool* mouseOverRestart, Rectangle restartBox, bool* mouseOverMenu, Rectangle menuBox, bool* shouldClose) {
       //check for ui interactions
       if (*state == UI) {
         if (CheckCollisionPointRec(GetMousePosition(), returnBox)) *mouseOverReturn = true;
@@ -114,7 +115,7 @@ void manageUIInteractions(enum GameState* state, electron* electrons, float* sco
           else *mouseOverStart = false;
 
           if(*mouseOverStart && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
-              startGame(state, electrons, score, size, time, bckgColor);
+              startGame(state, electrons, score, size, time, bckgColor, positronCounter);
           }
 
           if(CheckCollisionPointRec(GetMousePosition(), quitBox)) *mouseOverQuit = true;
@@ -129,7 +130,7 @@ void manageUIInteractions(enum GameState* state, electron* electrons, float* sco
           else *mouseOverRestart = false;
 
           if(*mouseOverRestart && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
-              startGame(state, electrons, score, size, time, bckgColor);
+              startGame(state, electrons, score, size, time, bckgColor, positronCounter);
           }
 
           if(CheckCollisionPointRec(GetMousePosition(), menuBox)) *mouseOverMenu = true;
@@ -175,11 +176,15 @@ int main() {
   float k = 10.1;
   float electronSize = 10;
   int positronCounter = 0;
-  int positronSpawnRate = 0; //one in every 5 spawn is positron
-  float spawnSpeed = 4; //new spawn every 4 sec
+  int positronSpawnRate = 4; //one in every 5 spawn is positron
+  float spawnSpeed = 5; //new spawn every 4 sec
 
   Color eSpawnColor = ColorAlpha(YELLOW, 0.5f);
   Color pSpawnColor = ColorAlpha(DARKBLUE, 0.5f);
+
+  // powerup stuff
+  bool forceReady = true;
+  float force = 0;
 
   // engine vars
   float time = GetFrameTime();
@@ -230,7 +235,7 @@ int main() {
 
       //reset game
       if(IsKeyPressed(KEY_R)) {
-            startGame(&state, electrons, &score, &size, &time, &bckgColor);
+            startGame(&state, electrons, &score, &size, &time, &bckgColor, &positronCounter);
       }
 
       if(!paused) {
@@ -269,7 +274,18 @@ int main() {
                 }
             }
             update(&electrons[i], electronSize);
+
+            if(force > 0) {
+                Vector2 forceDiff = { electrons[i].position.x - mousePos.x, electrons[i].position.y - mousePos.y };
+                float forceMag = Vector2Length(forceDiff);
+                Vector2 forceDir = Vector2Normalize(forceDiff);
+                Vector2 forceStrength = { k / (forceMag * forceMag), k /(forceMag * forceMag) };
+                Vector2 forceFinal = Vector2Multiply(forceDir, forceStrength);
+                forceFinal = Vector2Scale(forceFinal, force);
+                electrons[i].acceleration = Vector2Add(electrons[i].acceleration,  forceFinal);
+            }
         }
+        force = 0;
 
         // manage electrons deleting
         electron temp[256];
@@ -308,6 +324,10 @@ int main() {
             //update player
             mousePos = GetMousePosition();
 
+            if(IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+                force = 100; 
+            }
+
             //update electrons 
             for(int i = 0; i < size; i++) {
                 if(CheckCollisionCircles(electrons[i].position, electronSize, mousePos, electronSize)) {
@@ -335,7 +355,7 @@ int main() {
             }
         }
       }
-      manageUIInteractions(&state, electrons, &score, &size, &time, &bckgColor, &paused, mousePos, &mouseOverResume, resumeBox, &mouseOverReturn, returnBox, &mouseOverStart, startBox, &mouseOverQuit, quitBox, &mouseOverRestart, restartBox, &mouseOverMenu, menuBox, &shouldClose);
+      manageUIInteractions(&state, electrons, &score, &size, &time, &bckgColor, &paused, mousePos, &positronCounter, &mouseOverResume, resumeBox, &mouseOverReturn, returnBox, &mouseOverStart, startBox, &mouseOverQuit, quitBox, &mouseOverRestart, restartBox, &mouseOverMenu, menuBox, &shouldClose);
       
 
     //render
@@ -343,6 +363,9 @@ int main() {
 	    ClearBackground(bckgColor);
         if(state == GAME || state == UI) {
 	        DrawCircleV(mousePos, electronSize, RAYWHITE);
+            if(forceReady) {
+                DrawCircleLinesV(mousePos, electronSize, BLUE);
+            }
         }
 
         for(int i = 0; i < size; i++) {
@@ -365,6 +388,7 @@ int main() {
                 Vector2 pos = { explosions[i].x, explosions[i].y };
                 BeginBlendMode(BLEND_ALPHA);
                 DrawCircleV(pos, 50 - explosions[i].z, CLITERAL(Color){ 255, 50, 0, 128 });
+                DrawCircleV(pos, explosions[i].z, CLITERAL(Color){ 255, 0, 0, 128 });
                 DrawCircleV(pos, 5 * electronSize, CLITERAL(Color){ 255, 105, 0, 128 });
                 EndBlendMode();
             }
