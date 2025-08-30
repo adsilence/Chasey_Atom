@@ -16,7 +16,7 @@ electron makeElectron(int x, int y, int charge) {
 }
 
 
-void update(electron* e, float electronSize) {
+void updateElectron(electron* e, float electronSize) {
     e->position = Vector2Add(e->position, e->velocity);
     e->velocity = Vector2Add(e->velocity, e->acceleration);
     e->acceleration = Vector2Scale(e->acceleration, 0.99);

@@ -12,6 +12,6 @@ typedef struct {
 
 electron makeElectron(int x, int y, int charge);
 
-void update(electron* e, float electronSize);
+void updateElectron(electron* e, float electronSize);
 
 #endif

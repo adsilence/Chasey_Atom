@@ -1,12 +1,6 @@
 #include "raylib.h"
 
-enum GameState {
-    START,
-    GAME,
-    PAUSE,
-    UI,
-    END
-};
+#include "game.h"
 
 typedef struct {
     bool over;

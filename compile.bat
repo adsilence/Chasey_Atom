@@ -1,1 +1,1 @@
-gcc -o chasey_atom.exe main.c electron.c -I include -L lib -lraylib -lgdi32 -lwinmm
+gcc -o chasey_atom.exe main.c electron.c game.c -I include -L lib -lraylib -lgdi32 -lwinmm
