@@ -2,6 +2,7 @@
 #include "raymath.h"
 
 #include "electron.h"
+#include "ui.h"
 
 #include <time.h>
 #include <stdlib.h>
@@ -9,67 +10,29 @@
 #include <math.h>
 #include <string.h>
 
-enum GameState {
-    START,
-    GAME,
-    PAUSE,
-    UI,
-    END
-};
 
-void drawUI(enum GameState state, float score, bool mouseOverResume, bool mouseOverReturn, bool mouseOverStart, bool mouseOverQuit, bool mouseOverRestart, bool mouseOverMenu) {
-    if(state == GAME || state == UI) {
-        DrawText(TextFormat("Score: %d", (int)score), 10, 10, 20, BLACK);
+void createExplosion(Vector3* explosions, float x, float y) {
+    int p = 0;
+    while (explosions[p].z != 0 && p < 9) {
+        ++p;
     }
+    explosions[p].z = 1;
+    explosions[p].x = x;
+    explosions[p].y = y;
+}
 
-    if (state == END) {
-        const char* scoreText = TextFormat("Score: %d", (int)score);
-        DrawText(scoreText, (GetScreenWidth() / 2) - (MeasureText(scoreText, 30) / 2), GetScreenHeight() / 2, 30, BLACK);
-
-        if(mouseOverRestart) {
-            DrawText(TextFormat("New Game"), (GetScreenWidth() / 2) - (MeasureText("New Game", 30) / 2), (GetScreenHeight() / 2) + 100, 30, BLACK);
-        } else {
-            DrawText(TextFormat("New Game"), (GetScreenWidth() / 2) - (MeasureText("New Game", 30) / 2), (GetScreenHeight() / 2) + 100, 30, WHITE);
+void updateExplosions(Vector3* explosions, float electronSize) {
+    for(int i = 0; i < 10; ++i) {
+        if(explosions[i].z > 0) {
+            explosions[i].z = explosions[i].z + 1;
         }
-        if(mouseOverMenu) {
-            DrawText(TextFormat("Return to Menu"), (GetScreenWidth() / 2) - (MeasureText("Return to Menu", 30) / 2), (GetScreenHeight() / 2) + 200, 30, BLACK);
-        } else {
-            DrawText(TextFormat("Return to Menu"), (GetScreenWidth() / 2) - (MeasureText("Return to Menu", 30) / 2), (GetScreenHeight() / 2) + 200, 30, WHITE);
-        }
-    }
-
-    if(state == UI) {
-        BeginBlendMode(BLEND_ALPHA);
-        DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(), CLITERAL(Color){ 0, 0, 0, 128 });
-        EndBlendMode();
-        if(mouseOverResume) {
-            DrawText(TextFormat("Resume"), (GetScreenWidth() / 2) - (MeasureText("Resume", 30) / 2), GetScreenHeight() / 3, 30, RED);
-        } else {
-            DrawText(TextFormat("Resume"), (GetScreenWidth() / 2) - (MeasureText("Resume", 30) / 2), GetScreenHeight() / 3, 30, WHITE);
-        }
-        if(mouseOverReturn) {
-            DrawText(TextFormat("Return to Menu"), (GetScreenWidth() / 2) - (MeasureText("Return to Menu", 30) / 2), (GetScreenHeight() / 3) + 100, 30, RED);
-        } else {
-            DrawText(TextFormat("Return to Menu"), (GetScreenWidth() / 2) - (MeasureText("Return to Menu", 30) / 2), (GetScreenHeight() / 3) + 100, 30, WHITE);
-        }
-    }
-
-    if(state == START) {
-        DrawText(TextFormat("Chasey Atom"), 20, 20, 50, WHITE);
-        if(mouseOverStart) {
-            DrawText(TextFormat("Start Game"), 20, GetScreenHeight() - 200, 30, RED);
-        } else {
-            DrawText(TextFormat("Start Game"), 20, GetScreenHeight() - 200, 30, WHITE);
-        }
-        if(mouseOverQuit) {
-            DrawText(TextFormat("Quit to Desktop"), 20, GetScreenHeight() - 100, 30, RED);
-        } else {
-            DrawText(TextFormat("Quit to Desktop"), 20, GetScreenHeight() - 100, 30, WHITE);
+        if(explosions[i].z > electronSize * 5) {
+            explosions[i].z = 0;
         }
     }
 }
 
-void startGame(enum GameState* state, electron* electrons, float* score, int* size, float* time, Color* bckgColor, int* positronCounter) {
+void startGame(enum GameState* state, electron* electrons, float* score, int* size, float* electronTimer, Color* bckgColor, int* positronCounter) {
       *state = GAME;
       SetMousePosition(GetScreenWidth() / 2, GetScreenHeight() / 2);
       HideCursor();
@@ -77,7 +40,7 @@ void startGame(enum GameState* state, electron* electrons, float* score, int* si
       *positronCounter = 0;
       memset(electrons, 0, sizeof electrons);
       *size = 3;
-      *time = 0;
+      *electronTimer = 0;
       *state = GAME;
       *bckgColor = SKYBLUE;
       for(int i = 0; i < *size; ++i) {
@@ -88,65 +51,11 @@ void startGame(enum GameState* state, electron* electrons, float* score, int* si
       }
 }
 
-void manageUIInteractions(enum GameState* state, electron* electrons, float* score, int* size, float* time, Color* bckgColor, bool* paused, Vector2 mousePos, int* positronCounter, bool* mouseOverResume, Rectangle resumeBox, bool* mouseOverReturn, Rectangle returnBox, bool* mouseOverStart, Rectangle startBox, bool* mouseOverQuit, Rectangle quitBox, bool* mouseOverRestart, Rectangle restartBox, bool* mouseOverMenu, Rectangle menuBox, bool* shouldClose) {
-      //check for ui interactions
-      if (*state == UI) {
-        if (CheckCollisionPointRec(GetMousePosition(), returnBox)) *mouseOverReturn = true;
-        else *mouseOverReturn = false;
-
-        if(*mouseOverReturn && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
-            *state = START;
-            *paused = false;
-        } 
-
-        if (CheckCollisionPointRec(GetMousePosition(), resumeBox)) *mouseOverResume = true;
-        else *mouseOverResume = false;
-
-        if(*mouseOverResume && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
-              *paused = !(*paused);
-              *state = GAME;
-              SetMousePosition(mousePos.x, mousePos.y);
-              HideCursor();
-        }
-      }
-
-      if (*state == START) {
-          if(CheckCollisionPointRec(GetMousePosition(), startBox)) *mouseOverStart = true;
-          else *mouseOverStart = false;
-
-          if(*mouseOverStart && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
-              startGame(state, electrons, score, size, time, bckgColor, positronCounter);
-          }
-
-          if(CheckCollisionPointRec(GetMousePosition(), quitBox)) *mouseOverQuit = true;
-          else *mouseOverQuit = false;
-
-          if(*mouseOverQuit && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
-              *shouldClose = true;
-          }
-      }
-      if(*state == END) {
-          if(CheckCollisionPointRec(GetMousePosition(), restartBox)) *mouseOverRestart = true;
-          else *mouseOverRestart = false;
-
-          if(*mouseOverRestart && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
-              startGame(state, electrons, score, size, time, bckgColor, positronCounter);
-          }
-
-          if(CheckCollisionPointRec(GetMousePosition(), menuBox)) *mouseOverMenu = true;
-          else *mouseOverMenu = false;
-
-          if(*mouseOverMenu && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
-              *state = START;
-              *bckgColor = SKYBLUE;
-          }
-      }
-}
 
 int main() {
   // raylib setup
-  const int screenWidth = 800;
-  const int screenHeight = 600;
+    const int screenWidth = 800;
+    const int screenHeight = 600;
   
   InitWindow(screenWidth, screenHeight, "Chasey Atom");
   SetTargetFPS(144);
@@ -178,6 +87,7 @@ int main() {
   int positronCounter = 0;
   int positronSpawnRate = 4; //one in every 5 spawn is positron
   float spawnSpeed = 5; //new spawn every 4 sec
+  bool restartFlag = false;
 
   Color eSpawnColor = ColorAlpha(YELLOW, 0.5f);
   Color pSpawnColor = ColorAlpha(DARKBLUE, 0.5f);
@@ -187,7 +97,7 @@ int main() {
   float force = 0;
 
   // engine vars
-  float time = GetFrameTime();
+  float electronTimer = GetFrameTime();
   Color bckgColor = SKYBLUE;
   enum GameState state = START;
 
@@ -201,21 +111,18 @@ int main() {
       explosions[i] = Vector3Zero(); 
   }
 
-  //UI
-  bool mouseOverResume = false;
-  Rectangle resumeBox = { (GetScreenWidth() / 2) - (MeasureText("Resume", 30) / 2), GetScreenHeight() / 3, MeasureText("Resume", 30), 30 };
-  bool mouseOverReturn = false;
-  Rectangle returnBox = { (GetScreenWidth() / 2) - (MeasureText("Return to Menu", 30) / 2), (GetScreenHeight() / 3) + 100, MeasureText("Return to Menu", 30), 30 };
 
-  bool mouseOverStart = false;
-  Rectangle startBox = { 20, GetScreenHeight() - 200, MeasureText("Start Game", 30), 30 };
-  bool mouseOverQuit = false;
-  Rectangle quitBox = { 20, GetScreenHeight() - 100, MeasureText("Quit to Desktop", 30), 30 };
+    // start menu
+    Button resumeButton = makeButtonCenter("Resume", 30, screenWidth / 2, screenHeight / 3);
+    Button returnButton = makeButtonCenter("Return to Menu", 30, screenWidth / 2, (screenHeight / 3) + 100);
 
-  bool mouseOverRestart = false;
-  Rectangle restartBox = { (GetScreenWidth() / 2) - (MeasureText("New Game", 30) / 2), (GetScreenHeight() / 2) + 100, MeasureText("New Game", 30), 30 };
-  bool mouseOverMenu = false;
-  Rectangle menuBox = { (GetScreenWidth() / 2) - (MeasureText("Return to Menu", 30) / 2), (GetScreenHeight() / 2) + 200, MeasureText("Return to Menu", 30), 30 };
+    // pause menu
+    Button startButton = makeButtonLeft("Start Game", 30, 20, screenHeight - 200);
+    Button quitButton = makeButtonLeft("Quit to Desktop", 30, 20, screenHeight - 100);
+
+    // end menu
+    Button restartButton = makeButtonCenter("New Game", 30, screenWidth / 2, (screenHeight / 2) + 100);
+    Button menuButton = makeButtonCenter("Return to Menu", 30, screenWidth / 2, (screenHeight / 2) + 200);
 
   // main loop
   while (!shouldClose && !WindowShouldClose()) {
@@ -235,7 +142,7 @@ int main() {
 
       //reset game
       if(IsKeyPressed(KEY_R)) {
-            startGame(&state, electrons, &score, &size, &time, &bckgColor, &positronCounter);
+            startGame(&state, electrons, &score, &size, &electronTimer, &bckgColor, &positronCounter);
       }
 
       if(!paused) {
@@ -264,13 +171,7 @@ int main() {
                     --size;
                     --size;
 
-                    int p = 0;
-                    while (explosions[p].z != 0 && p < 9) {
-                        ++p;
-                    }
-                    explosions[p].z = 1;
-                    explosions[p].x = electrons[i].position.x;
-                    explosions[p].y = electrons[i].position.y;
+                    createExplosion(explosions, electrons[i].position.x, electrons[i].position.y);
                 }
             }
             update(&electrons[i], electronSize);
@@ -302,9 +203,9 @@ int main() {
 
         // add electron every 3 sec
         if(state == GAME) {
-            time += GetFrameTime();
-            if(time > spawnSpeed && size != maxSize) {
-                time = 0;
+            electronTimer += GetFrameTime();
+            if(electronTimer > spawnSpeed && size != maxSize) {
+                electronTimer = 0;
                 ++positronCounter;
                 electron e;
                 if(positronCounter>positronSpawnRate) {
@@ -335,6 +236,7 @@ int main() {
                         bckgColor = RED;
                         state = END;
                         ShowCursor();
+                        createExplosion(explosions, mousePos.x, mousePos.y);
                     }
                     if(electrons[i].charge == 1) {
                         score += 10;
@@ -346,16 +248,9 @@ int main() {
             score += GetFrameTime();
         }
 
-        for(int i = 0; i < 10; ++i) {
-            if(explosions[i].z > 0) {
-                explosions[i].z = explosions[i].z + 1;
-            }
-            if(explosions[i].z > electronSize * 5) {
-                explosions[i].z = 0;
-            }
-        }
+        updateExplosions(explosions, electronSize);
       }
-      manageUIInteractions(&state, electrons, &score, &size, &time, &bckgColor, &paused, mousePos, &positronCounter, &mouseOverResume, resumeBox, &mouseOverReturn, returnBox, &mouseOverStart, startBox, &mouseOverQuit, quitBox, &mouseOverRestart, restartBox, &mouseOverMenu, menuBox, &shouldClose);
+      manageUIInteractions(&state, electrons, &score, &size, &electronTimer, &bckgColor, &paused, mousePos, &positronCounter, &shouldClose, &restartFlag, &resumeButton, &returnButton, &startButton, &quitButton, &restartButton, &menuButton);
       
 
     //render
@@ -375,12 +270,12 @@ int main() {
                 DrawCircleV(electrons[i].position, electronSize, DARKBLUE);
             }
         }
-        if(time > spawnSpeed - 1) {
+        if(electronTimer > spawnSpeed - 1) {
             Vector2 pos = { nextX, nextY };
             if(positronCounter>positronSpawnRate-1) {
-                DrawCircleV(pos, electronSize * (1 - (time - spawnSpeed)), pSpawnColor);
+                DrawCircleV(pos, electronSize * (1 - (electronTimer - spawnSpeed)), pSpawnColor);
             } else {
-                DrawCircleV(pos, electronSize * (1- (time - spawnSpeed)), eSpawnColor);
+                DrawCircleV(pos, electronSize * (1- (electronTimer - spawnSpeed)), eSpawnColor);
             }
         }
         for(int i = 0; i < 10; ++i) {
@@ -393,9 +288,13 @@ int main() {
                 EndBlendMode();
             }
         }
-        drawUI(state, score, mouseOverResume, mouseOverReturn, mouseOverStart, mouseOverQuit, mouseOverRestart, mouseOverMenu);
+        drawUI(state, score, resumeButton, returnButton, startButton, quitButton, restartButton, menuButton);
     EndDrawing();
 
+    if(restartFlag) {
+        restartFlag = false;
+        startGame(&state, electrons, &score, &size, &electronTimer, &bckgColor, &positronCounter);    
+    }
   }
 
   //close 
